@@ -1,1 +1,1603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WeirdTube - Publish</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <style>
+        /* ========== GLOBAL STYLES ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Courier New', monospace;
+        }
 
+        body {
+            background: #000;
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        /* ========== LOGIN PAGE STYLES ========== */
+        #loginPage {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 400px;
+            border: 1px solid #333;
+            padding: 40px;
+        }
+
+        .site-title {
+            font-size: 28px;
+            margin-bottom: 30px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: #fff;
+        }
+
+        .login-tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #333;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            background: none;
+            border: none;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .tab-btn.active {
+            color: #fff;
+            border-bottom: 1px solid #fff;
+        }
+
+        .login-form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .login-label {
+            display: block;
+            margin-bottom: 8px;
+            color: #ccc;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 12px;
+        }
+
+        .login-input {
+            width: 100%;
+            padding: 12px;
+            background: #111;
+            border: 1px solid #333;
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .login-input:focus {
+            outline: none;
+            border-color: #fff;
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 15px;
+            background: #000;
+            border: 1px solid #fff;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .login-btn:hover {
+            background: #fff;
+            color: #000;
+        }
+
+        .login-error {
+            color: #f00;
+            margin-top: 10px;
+            font-size: 12px;
+            text-align: left;
+            padding: 8px;
+            border: 1px solid #f00;
+            background: rgba(255, 0, 0, 0.1);
+            display: none;
+        }
+
+        .login-success {
+            color: #0f0;
+            margin-top: 10px;
+            font-size: 12px;
+            text-align: left;
+            padding: 8px;
+            border: 1px solid #0f0;
+            background: rgba(0, 255, 0, 0.1);
+            display: none;
+        }
+
+        .password-requirements {
+            margin-top: 5px;
+            font-size: 10px;
+            color: #666;
+            display: none;
+        }
+
+        .login-link {
+            margin-top: 20px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .form-switch {
+            margin-top: 15px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .switch-link {
+            color: #fff;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
+        .switch-link:hover {
+            color: #ccc;
+        }
+
+        /* ========== MAIN PUBLISHER PAGE STYLES ========== */
+        #publisherPage {
+            display: none;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .publisher-container {
+            width: 100%;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #333;
+        }
+
+        .header-title {
+            font-size: 24px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .username {
+            color: #ccc;
+            font-size: 14px;
+        }
+
+        .logout-btn {
+            padding: 8px 15px;
+            background: #111;
+            border: 1px solid #333;
+            color: #fff;
+            cursor: pointer;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        .logout-btn:hover {
+            background: #222;
+            border-color: #fff;
+        }
+
+        /* ========== TEMPLATE LAYOUT ========== */
+        .template-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .posts-section {
+            border: 1px solid #333;
+            padding: 20px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #ccc;
+        }
+
+        .posts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .post-box {
+            background: #111;
+            border: 1px solid #333;
+            height: 120px;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .post-preview {
+            width: 100%;
+            height: 70px;
+            object-fit: cover;
+            background: #000;
+        }
+
+        .post-info {
+            padding: 10px;
+        }
+
+        .post-title {
+            font-size: 12px;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 5px;
+        }
+
+        .post-meta {
+            font-size: 10px;
+            color: #666;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .newest-posts {
+            grid-column: 1 / -1;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #333;
+        }
+
+        .newest-posts .posts-grid {
+            grid-template-columns: 1fr 1fr 1fr;
+        }
+
+        .no-posts {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 30px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .publish-section {
+            border: 1px solid #333;
+            padding: 20px;
+        }
+
+        .publish-header {
+            font-size: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 10px;
+            color: #ccc;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 14px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            background: #111;
+            border: 1px solid #333;
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .form-textarea {
+            width: 100%;
+            padding: 12px;
+            background: #111;
+            border: 1px solid #333;
+            color: #fff;
+            font-size: 14px;
+            min-height: 120px;
+            resize: vertical;
+            font-family: 'Courier New', monospace;
+        }
+
+        .publish-btn {
+            width: 100%;
+            padding: 15px;
+            background: #000;
+            border: 1px solid #fff;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 20px;
+        }
+
+        .publish-btn:hover {
+            background: #fff;
+            color: #000;
+        }
+
+        .hosters-section {
+            margin-top: 30px;
+            padding: 20px;
+            border: 1px solid #333;
+        }
+
+        .hosters-title {
+            font-size: 14px;
+            margin-bottom: 15px;
+            color: #ccc;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .hosters-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .host-btn {
+            padding: 15px;
+            background: #111;
+            border: 1px solid #333;
+            color: #fff;
+            text-align: center;
+            text-decoration: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .host-btn:hover {
+            background: #222;
+            border-color: #fff;
+        }
+
+        .host-icon {
+            font-size: 20px;
+        }
+
+        /* ========== STATUS MESSAGES ========== */
+        .status {
+            margin-top: 20px;
+            padding: 12px;
+            text-align: center;
+            display: none;
+            border: 1px solid;
+            font-size: 14px;
+        }
+
+        .status.success {
+            border-color: #0f0;
+            color: #0f0;
+            display: block;
+        }
+
+        .status.error {
+            border-color: #f00;
+            color: #f00;
+            display: block;
+        }
+
+        .status.info {
+            border-color: #ccc;
+            color: #ccc;
+            display: block;
+        }
+
+        .post-count {
+            text-align: center;
+            margin-top: 15px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .preview-container {
+            margin: 20px 0;
+            padding: 15px;
+            background: #111;
+            border: 1px solid #333;
+            display: none;
+        }
+
+        .preview-container.active {
+            display: block;
+        }
+
+        .preview-title {
+            font-size: 12px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #ccc;
+        }
+
+        .preview-content {
+            width: 100%;
+            max-height: 200px;
+            display: block;
+            margin: 0 auto;
+            object-fit: contain;
+        }
+
+        video.preview-content {
+            width: 100%;
+            height: auto;
+            max-height: 200px;
+            background: #000;
+        }
+
+        /* ========== MODAL FOR VIEWING POSTS ========== */
+        .post-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            max-width: 800px;
+            width: 90%;
+            max-height: 90vh;
+            background: #111;
+            border: 1px solid #333;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #333;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            color: #fff;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 0 10px;
+        }
+
+        .modal-media {
+            width: 100%;
+            max-height: 400px;
+            object-fit: contain;
+            margin-bottom: 20px;
+            background: #000;
+        }
+
+        .modal-description {
+            color: #ccc;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+
+        .modal-meta {
+            font-size: 12px;
+            color: #666;
+            display: flex;
+            justify-content: space-between;
+            padding-top: 15px;
+            border-top: 1px solid #333;
+        }
+
+        /* ========== RESPONSIVE ========== */
+        @media (max-width: 768px) {
+            .template-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .posts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .newest-posts .posts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .hosters-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .login-container,
+            .publisher-container {
+                padding: 20px;
+            }
+            
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ========== LOGIN PAGE ========== -->
+    <div id="loginPage">
+        <div class="login-container">
+            <div class="site-title">WEIRDTUBE</div>
+            
+            <div class="login-tabs">
+                <button class="tab-btn active" onclick="switchTab('login')">LOGIN</button>
+                <button class="tab-btn" onclick="switchTab('signup')">SIGN UP</button>
+            </div>
+            
+            <!-- LOGIN FORM -->
+            <div id="loginForm">
+                <div class="login-form-group">
+                    <label class="login-label">EMAIL</label>
+                    <input type="email" id="loginEmail" class="login-input" placeholder="Enter your email">
+                </div>
+                
+                <div class="login-form-group">
+                    <label class="login-label">PASSWORD</label>
+                    <input type="password" id="loginPassword" class="login-input" placeholder="Enter your password">
+                </div>
+                
+                <button class="login-btn" onclick="loginWithEmail()">LOGIN</button>
+                
+                <div class="login-error" id="loginError"></div>
+                
+                <div class="form-switch">
+                    Don't have an account? <span class="switch-link" onclick="switchTab('signup')">Sign up</span>
+                </div>
+            </div>
+            
+            <!-- SIGNUP FORM -->
+            <div id="signupForm" style="display: none;">
+                <div class="login-form-group">
+                    <label class="login-label">EMAIL</label>
+                    <input type="email" id="signupEmail" class="login-input" placeholder="Enter your email">
+                </div>
+                
+                <div class="login-form-group">
+                    <label class="login-label">PASSWORD</label>
+                    <input type="password" id="signupPassword" class="login-input" placeholder="Create a password">
+                    <div class="password-requirements" id="passwordRequirements">
+                        • At least 6 characters<br>
+                        • One uppercase letter<br>
+                        • One number or special character
+                    </div>
+                </div>
+                
+                <div class="login-form-group">
+                    <label class="login-label">USERNAME</label>
+                    <input type="text" id="signupUsername" class="login-input" placeholder="Choose a username">
+                </div>
+                
+                <button class="login-btn" onclick="signUpWithEmail()">SIGN UP</button>
+                
+                <div class="login-error" id="signupError"></div>
+                <div class="login-success" id="signupSuccess"></div>
+                
+                <div class="form-switch">
+                    Already have an account? <span class="switch-link" onclick="switchTab('login')">Login</span>
+                </div>
+            </div>
+            
+            <div class="login-link">
+                Secure authentication with Firebase
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== PUBLISHER PAGE ========== -->
+    <div id="publisherPage">
+        <div class="publisher-container">
+            <div class="header">
+                <div class="header-title">WEIRDTUBE</div>
+                <div class="user-info">
+                    <div class="username">User: <span id="currentUser">Guest</span></div>
+                    <button class="logout-btn" onclick="logout()">LOGOUT</button>
+                </div>
+            </div>
+
+            <div class="template-grid">
+                <!-- Left Column: Posts Feed -->
+                <div class="posts-section">
+                    <div class="section-title">newest posts:</div>
+                    
+                    <div class="posts-grid" id="recentPosts">
+                        <div class="no-posts">Loading posts...</div>
+                    </div>
+                    
+                    <div class="newest-posts">
+                        <div class="section-title">latest uploads:</div>
+                        <div class="posts-grid" id="latestPosts">
+                            <div class="no-posts">Loading latest posts...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Publish Section -->
+                <div class="publish-section">
+                    <div class="publish-header">weirdtube -publish</div>
+                    
+                    <form id="publishForm">
+                        <div class="form-group">
+                            <label class="form-label">set title...</label>
+                            <input type="text" id="title" class="form-input" required maxlength="200" placeholder="Enter title">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">set description...</label>
+                            <textarea id="description" class="form-textarea" maxlength="1000" placeholder="Enter description (optional)"></textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">content type</label>
+                            <select id="contentType" class="form-input">
+                                <option value="video">VIDEO</option>
+                                <option value="image">IMAGE</option>
+                                <option value="link">LINK</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">media url</label>
+                            <input type="url" id="url" class="form-input" required placeholder="https://example.com/media.mp4">
+                        </div>
+                        
+                        <div class="preview-container" id="previewContainer">
+                            <div class="preview-title">PREVIEW</div>
+                            <div id="previewContent"></div>
+                        </div>
+                        
+                        <button type="button" class="publish-btn" onclick="publishContent()">publish</button>
+                    </form>
+                    
+                    <div class="status" id="statusMessage"></div>
+                    <div class="post-count" id="postCount">Posts today: 0/5</div>
+                </div>
+            </div>
+
+            <!-- Hosters Section -->
+            <div class="hosters-section">
+                <div class="hosters-title">hosting services</div>
+                <div class="hosters-grid">
+                    <a href="https://imagekit.io/dashboard/media-library" target="_blank" class="host-btn">
+                        <span class="host-icon">📹</span>
+                        <span>Upload Video</span>
+                    </a>
+                    <a href="https://imgbb.com/" target="_blank" class="host-btn">
+                        <span class="host-icon">🖼️</span>
+                        <span>Upload Image</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== POST VIEW MODAL ========== -->
+    <div class="post-modal" id="postModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title" id="modalTitle"></div>
+                <button class="close-modal" onclick="closeModal()">×</button>
+            </div>
+            
+            <div id="modalMedia"></div>
+            
+            <div class="modal-description" id="modalDescription"></div>
+            
+            <div class="modal-meta">
+                <div id="modalAuthor"></div>
+                <div id="modalDate"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== FIREBASE CONFIGURATION ==========
+        const firebaseConfig = {
+            apiKey: "AIzaSyAyTSyWhLVe22jynP94cp9OEg6IC5-OhdE",
+            authDomain: "leakstream-4f62f.firebaseapp.com",
+            projectId: "leakstream-4f62f",
+            storageBucket: "leakstream-4f62f.firebasestorage.app",
+            messagingSenderId: "886997714546",
+            appId: "1:886997714546:web:b7fcbb9b28010d5ec564eb",
+            measurementId: "G-RXHE019ZWT"
+        };
+
+        // ========== FIREBASE INITIALIZATION ==========
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        // ========== GLOBAL VARIABLES ==========
+        const MAX_POSTS_PER_DAY = 5;
+        let userPostCount = 0;
+        let currentUser = null;
+        let currentUsername = "";
+        let publishSound = null;
+        let postsListener = null;
+
+        // ========== INITIALIZATION ==========
+        document.addEventListener('DOMContentLoaded', function() {
+            // Check if user is already logged in
+            auth.onAuthStateChanged((user) => {
+                if (user) {
+                    currentUser = user;
+                    // Get user data from Firestore
+                    getUserData(user.uid);
+                } else {
+                    // Show login page
+                    document.getElementById('loginPage').style.display = 'flex';
+                    document.getElementById('publisherPage').style.display = 'none';
+                }
+            });
+            
+            // Initialize form validation
+            setupPasswordValidation();
+            setupPreview();
+            createPublishSound();
+        });
+
+        // ========== AUTHENTICATION FUNCTIONS ==========
+        function switchTab(tab) {
+            const loginTab = document.querySelector('.tab-btn:nth-child(1)');
+            const signupTab = document.querySelector('.tab-btn:nth-child(2)');
+            const loginForm = document.getElementById('loginForm');
+            const signupForm = document.getElementById('signupForm');
+            
+            if (tab === 'login') {
+                loginTab.classList.add('active');
+                signupTab.classList.remove('active');
+                loginForm.style.display = 'block';
+                signupForm.style.display = 'none';
+            } else {
+                signupTab.classList.add('active');
+                loginTab.classList.remove('active');
+                loginForm.style.display = 'none';
+                signupForm.style.display = 'block';
+            }
+            
+            // Clear errors
+            clearErrors();
+        }
+
+        function clearErrors() {
+            document.getElementById('loginError').style.display = 'none';
+            document.getElementById('signupError').style.display = 'none';
+            document.getElementById('signupSuccess').style.display = 'none';
+        }
+
+        async function loginWithEmail() {
+            clearErrors();
+            
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+            const errorDiv = document.getElementById('loginError');
+            
+            // Validation
+            if (!email || !password) {
+                errorDiv.textContent = 'Please fill in all fields';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            if (!isValidEmail(email)) {
+                errorDiv.textContent = 'Please enter a valid email address';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            try {
+                // Show loading state
+                const loginBtn = document.querySelector('#loginForm .login-btn');
+                const originalText = loginBtn.textContent;
+                loginBtn.textContent = 'LOGGING IN...';
+                loginBtn.disabled = true;
+                
+                // Firebase email/password login
+                const userCredential = await auth.signInWithEmailAndPassword(email, password);
+                const user = userCredential.user;
+                
+                // Success - handled by onAuthStateChanged
+                
+            } catch (error) {
+                console.error('Login error:', error);
+                
+                // Handle specific Firebase auth errors
+                switch (error.code) {
+                    case 'auth/user-not-found':
+                        errorDiv.textContent = 'Account does not exist. Please sign up.';
+                        break;
+                    case 'auth/wrong-password':
+                        errorDiv.textContent = 'Incorrect password. Please try again.';
+                        break;
+                    case 'auth/invalid-email':
+                        errorDiv.textContent = 'Invalid email format.';
+                        break;
+                    case 'auth/user-disabled':
+                        errorDiv.textContent = 'This account has been disabled.';
+                        break;
+                    case 'auth/too-many-requests':
+                        errorDiv.textContent = 'Too many failed attempts. Try again later.';
+                        break;
+                    default:
+                        errorDiv.textContent = 'Login failed. Please check your credentials.';
+                }
+                
+                errorDiv.style.display = 'block';
+                
+                // Reset button
+                const loginBtn = document.querySelector('#loginForm .login-btn');
+                loginBtn.textContent = 'LOGIN';
+                loginBtn.disabled = false;
+            }
+        }
+
+        async function signUpWithEmail() {
+            clearErrors();
+            
+            const email = document.getElementById('signupEmail').value.trim();
+            const password = document.getElementById('signupPassword').value.trim();
+            const username = document.getElementById('signupUsername').value.trim();
+            const errorDiv = document.getElementById('signupError');
+            const successDiv = document.getElementById('signupSuccess');
+            
+            // Validation
+            if (!email || !password || !username) {
+                errorDiv.textContent = 'Please fill in all fields';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            if (!isValidEmail(email)) {
+                errorDiv.textContent = 'Please enter a valid email address';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            if (password.length < 6) {
+                errorDiv.textContent = 'Password must be at least 6 characters';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            if (username.length < 3) {
+                errorDiv.textContent = 'Username must be at least 3 characters';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            // Check if username is available
+            const usernameTaken = await checkUsername(username);
+            if (usernameTaken) {
+                errorDiv.textContent = 'Username already taken. Please choose another.';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            try {
+                // Show loading state
+                const signupBtn = document.querySelector('#signupForm .login-btn');
+                const originalText = signupBtn.textContent;
+                signupBtn.textContent = 'CREATING ACCOUNT...';
+                signupBtn.disabled = true;
+                
+                // Create user in Firebase Auth
+                const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                const user = userCredential.user;
+                
+                // Save additional user data to Firestore
+                await db.collection('users').doc(user.uid).set({
+                    email: email,
+                    username: username,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    postCount: 0,
+                    lastPostDate: null
+                });
+                
+                // Show success message
+                successDiv.textContent = 'Account created successfully! Logging in...';
+                successDiv.style.display = 'block';
+                
+                // Success - handled by onAuthStateChanged
+                
+            } catch (error) {
+                console.error('Signup error:', error);
+                
+                // Handle specific Firebase auth errors
+                switch (error.code) {
+                    case 'auth/email-already-in-use':
+                        errorDiv.textContent = 'Email already registered. Please login instead.';
+                        break;
+                    case 'auth/invalid-email':
+                        errorDiv.textContent = 'Invalid email format.';
+                        break;
+                    case 'auth/weak-password':
+                        errorDiv.textContent = 'Password is too weak. Use at least 6 characters.';
+                        break;
+                    case 'auth/operation-not-allowed':
+                        errorDiv.textContent = 'Email/password accounts are not enabled.';
+                        break;
+                    default:
+                        errorDiv.textContent = 'Signup failed. Please try again.';
+                }
+                
+                errorDiv.style.display = 'block';
+                
+                // Reset button
+                const signupBtn = document.querySelector('#signupForm .login-btn');
+                signupBtn.textContent = 'SIGN UP';
+                signupBtn.disabled = false;
+            }
+        }
+
+        async function checkUsername(username) {
+            try {
+                const snapshot = await db.collection('users')
+                    .where('username', '==', username)
+                    .limit(1)
+                    .get();
+                
+                return !snapshot.empty;
+            } catch (error) {
+                console.error('Username check error:', error);
+                return false;
+            }
+        }
+
+        async function getUserData(userId) {
+            try {
+                const userDoc = await db.collection('users').doc(userId).get();
+                if (userDoc.exists) {
+                    const userData = userDoc.data();
+                    currentUsername = userData.username;
+                    loginSuccess(userData.username);
+                } else {
+                    // If user document doesn't exist, create one
+                    currentUsername = currentUser.email.split('@')[0];
+                    await db.collection('users').doc(userId).set({
+                        email: currentUser.email,
+                        username: currentUsername,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        postCount: 0,
+                        lastPostDate: null
+                    });
+                    loginSuccess(currentUsername);
+                }
+            } catch (error) {
+                console.error('Get user data error:', error);
+                currentUsername = currentUser.email;
+                loginSuccess(currentUser.email);
+            }
+        }
+
+        function loginSuccess(username) {
+            document.getElementById('currentUser').textContent = username;
+            
+            // Switch to publisher page
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('publisherPage').style.display = 'block';
+            
+            // Initialize post count and load posts
+            checkDailyPostCount();
+            loadPosts();
+        }
+
+        async function logout() {
+            try {
+                await auth.signOut();
+                if (postsListener) {
+                    postsListener(); // Unsubscribe from posts listener
+                }
+                currentUser = null;
+                currentUsername = "";
+                userPostCount = 0;
+                
+                // Clear forms
+                document.getElementById('loginEmail').value = '';
+                document.getElementById('loginPassword').value = '';
+                document.getElementById('signupEmail').value = '';
+                document.getElementById('signupPassword').value = '';
+                document.getElementById('signupUsername').value = '';
+                
+                // Reset to login tab
+                switchTab('login');
+                
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        }
+
+        // ========== FORM VALIDATION ==========
+        function setupPasswordValidation() {
+            const passwordInput = document.getElementById('signupPassword');
+            const requirements = document.getElementById('passwordRequirements');
+            
+            passwordInput.addEventListener('focus', () => {
+                requirements.style.display = 'block';
+            });
+            
+            passwordInput.addEventListener('blur', () => {
+                requirements.style.display = 'none';
+            });
+            
+            passwordInput.addEventListener('input', () => {
+                const password = passwordInput.value;
+                if (password.length > 0) {
+                    requirements.style.display = 'block';
+                }
+            });
+        }
+
+        function isValidEmail(email) {
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            return emailRegex.test(email);
+        }
+
+        // ========== POST MANAGEMENT ==========
+        function checkDailyPostCount() {
+            if (!currentUser) return;
+            
+            const today = new Date().toISOString().split('T')[0];
+            const userId = currentUser.uid;
+            const storageKey = `postCount_${userId}_${today}`;
+            
+            const stored = localStorage.getItem(storageKey);
+            userPostCount = stored ? parseInt(stored) : 0;
+            
+            updatePostCountDisplay();
+            
+            if (userPostCount >= MAX_POSTS_PER_DAY) {
+                disablePublishing();
+            }
+        }
+
+        function updatePostCountDisplay() {
+            document.getElementById('postCount').textContent = `Posts today: ${userPostCount}/${MAX_POSTS_PER_DAY}`;
+        }
+
+        function incrementPostCount() {
+            if (!currentUser) return;
+            
+            const today = new Date().toISOString().split('T')[0];
+            const userId = currentUser.uid;
+            const storageKey = `postCount_${userId}_${today}`;
+            
+            userPostCount++;
+            localStorage.setItem(storageKey, userPostCount.toString());
+            
+            updatePostCountDisplay();
+            
+            if (userPostCount >= MAX_POSTS_PER_DAY) {
+                disablePublishing();
+                showStatus('Daily posting limit reached. Try again tomorrow.', 'error');
+            }
+        }
+
+        function disablePublishing() {
+            const form = document.getElementById('publishForm');
+            form.style.opacity = '0.5';
+            form.style.pointerEvents = 'none';
+        }
+
+        function enablePublishing() {
+            const form = document.getElementById('publishForm');
+            form.style.opacity = '1';
+            form.style.pointerEvents = 'auto';
+        }
+
+        // ========== LOAD POSTS FROM FIRESTORE ==========
+        function loadPosts() {
+            // Load recent posts (last 4)
+            loadRecentPosts();
+            
+            // Load latest posts (last 6)
+            loadLatestPosts();
+            
+            // Set up real-time listener for new posts
+            setupPostsListener();
+        }
+
+        function loadRecentPosts() {
+            const recentPostsDiv = document.getElementById('recentPosts');
+            recentPostsDiv.innerHTML = '<div class="no-posts">Loading posts...</div>';
+            
+            db.collection('posts')
+                .orderBy('timestamp', 'desc')
+                .limit(4)
+                .get()
+                .then((snapshot) => {
+                    if (snapshot.empty) {
+                        recentPostsDiv.innerHTML = '<div class="no-posts">No posts yet. Be the first to publish!</div>';
+                        return;
+                    }
+                    
+                    recentPostsDiv.innerHTML = '';
+                    snapshot.forEach((doc) => {
+                        const post = doc.data();
+                        recentPostsDiv.appendChild(createPostElement(post, doc.id));
+                    });
+                })
+                .catch((error) => {
+                    console.error('Error loading recent posts:', error);
+                    recentPostsDiv.innerHTML = '<div class="no-posts">Error loading posts</div>';
+                });
+        }
+
+        function loadLatestPosts() {
+            const latestPostsDiv = document.getElementById('latestPosts');
+            latestPostsDiv.innerHTML = '<div class="no-posts">Loading latest posts...</div>';
+            
+            db.collection('posts')
+                .orderBy('timestamp', 'desc')
+                .limit(6)
+                .get()
+                .then((snapshot) => {
+                    if (snapshot.empty) {
+                        latestPostsDiv.innerHTML = '<div class="no-posts">No posts yet</div>';
+                        return;
+                    }
+                    
+                    latestPostsDiv.innerHTML = '';
+                    snapshot.forEach((doc) => {
+                        const post = doc.data();
+                        latestPostsDiv.appendChild(createPostElement(post, doc.id));
+                    });
+                })
+                .catch((error) => {
+                    console.error('Error loading latest posts:', error);
+                    latestPostsDiv.innerHTML = '<div class="no-posts">Error loading posts</div>';
+                });
+        }
+
+        function setupPostsListener() {
+            // Remove existing listener if any
+            if (postsListener) {
+                postsListener();
+            }
+            
+            // Set up new real-time listener
+            postsListener = db.collection('posts')
+                .orderBy('timestamp', 'desc')
+                .limit(10)
+                .onSnapshot((snapshot) => {
+                    // Update both sections when new posts are added
+                    loadRecentPosts();
+                    loadLatestPosts();
+                }, (error) => {
+                    console.error('Posts listener error:', error);
+                });
+        }
+
+        function createPostElement(post, postId) {
+            const postBox = document.createElement('div');
+            postBox.className = 'post-box';
+            postBox.onclick = () => openPostModal(post, postId);
+            
+            let previewHtml = '';
+            if (post.type === 'video' || post.url.match(/\.(mp4|webm|mov|avi|mkv)$/i)) {
+                previewHtml = `<video class="post-preview" src="${post.url}" muted></video>`;
+            } else if (post.type === 'image' || post.url.match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i)) {
+                previewHtml = `<img class="post-preview" src="${post.url}" alt="${post.title}">`;
+            } else {
+                previewHtml = `<div class="post-preview" style="display:flex;align-items:center;justify-content:center;color:#666;">🔗 LINK</div>`;
+            }
+            
+            const date = post.timestamp ? post.timestamp.toDate().toLocaleDateString() : 'Recently';
+            
+            postBox.innerHTML = `
+                ${previewHtml}
+                <div class="post-info">
+                    <div class="post-title">${post.title}</div>
+                    <div class="post-meta">
+                        <span>${post.username || 'Anonymous'}</span>
+                        <span>${date}</span>
+                    </div>
+                </div>
+            `;
+            
+            return postBox;
+        }
+
+        // ========== POST MODAL ==========
+        function openPostModal(post, postId) {
+            const modal = document.getElementById('postModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalMedia = document.getElementById('modalMedia');
+            const modalDescription = document.getElementById('modalDescription');
+            const modalAuthor = document.getElementById('modalAuthor');
+            const modalDate = document.getElementById('modalDate');
+            
+            modalTitle.textContent = post.title;
+            modalDescription.textContent = post.description || 'No description provided.';
+            modalAuthor.textContent = `By: ${post.username || 'Anonymous'}`;
+            modalDate.textContent = `Posted: ${post.timestamp ? post.timestamp.toDate().toLocaleString() : 'Recently'}`;
+            
+            let mediaHtml = '';
+            if (post.type === 'video' || post.url.match(/\.(mp4|webm|mov|avi|mkv)$/i)) {
+                mediaHtml = `
+                    <video class="modal-media" controls autoplay>
+                        <source src="${post.url}" type="video/mp4">
+                        Your browser does not support video playback.
+                    </video>
+                `;
+            } else if (post.type === 'image' || post.url.match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i)) {
+                mediaHtml = `<img class="modal-media" src="${post.url}" alt="${post.title}">`;
+            } else {
+                mediaHtml = `
+                    <div style="padding: 30px; text-align: center; background: #222; margin-bottom: 20px;">
+                        <div style="font-size: 24px; margin-bottom: 10px;">🔗</div>
+                        <div style="word-break: break-all; color: #fff;">${post.url}</div>
+                        <a href="${post.url}" target="_blank" style="display:inline-block;margin-top:15px;padding:8px 15px;background:#000;border:1px solid #fff;color:#fff;text-decoration:none;">OPEN LINK</a>
+                    </div>
+                `;
+            }
+            
+            modalMedia.innerHTML = mediaHtml;
+            modal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('postModal').style.display = 'none';
+            // Pause any playing videos
+            const videos = document.querySelectorAll('.modal-media');
+            videos.forEach(video => {
+                if (video.pause) video.pause();
+            });
+        }
+
+        // ========== PREVIEW SYSTEM ==========
+        function setupPreview() {
+            const urlInput = document.getElementById('url');
+            const contentTypeSelect = document.getElementById('contentType');
+            
+            function updatePreview() {
+                const url = urlInput.value.trim();
+                const contentType = contentTypeSelect.value;
+                const previewContainer = document.getElementById('previewContainer');
+                const previewContent = document.getElementById('previewContent');
+                
+                if (!url) {
+                    previewContainer.classList.remove('active');
+                    return;
+                }
+                
+                try {
+                    new URL(url);
+                    
+                    let previewHtml = '';
+                    
+                    if (contentType === 'video' || url.match(/\.(mp4|webm|mov|avi|mkv)$/i)) {
+                        previewHtml = `
+                            <video class="preview-content" controls style="width:100%; background: #000;">
+                                <source src="${url}" type="video/mp4">
+                                Your browser does not support video preview.
+                            </video>
+                        `;
+                    } else if (contentType === 'image' || url.match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i)) {
+                        previewHtml = `
+                            <img class="preview-content" src="${url}" alt="Preview" style="max-width:100%; max-height:200px;">
+                        `;
+                    } else {
+                        previewHtml = `
+                            <div style="padding: 20px; text-align: center; color: #ccc;">
+                                <div style="margin-bottom: 10px;">Link Preview:</div>
+                                <div style="word-break: break-all; font-size: 12px;">${url.substring(0, 100)}${url.length > 100 ? '...' : ''}</div>
+                            </div>
+                        `;
+                    }
+                    
+                    previewContent.innerHTML = previewHtml;
+                    previewContainer.classList.add('active');
+                } catch (error) {
+                    previewContainer.classList.remove('active');
+                }
+            }
+            
+            urlInput.addEventListener('input', updatePreview);
+            contentTypeSelect.addEventListener('change', updatePreview);
+        }
+
+        function createPublishSound() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                publishSound = new AudioContext();
+            } catch (e) {
+                console.log('Web Audio API not supported');
+            }
+        }
+
+        // ========== PUBLISH FUNCTION ==========
+        async function publishContent() {
+            if (!currentUser) {
+                showStatus('Please login to publish content', 'error');
+                return;
+            }
+            
+            if (userPostCount >= MAX_POSTS_PER_DAY) {
+                showStatus('Daily posting limit reached', 'error');
+                playErrorSound();
+                return;
+            }
+            
+            const title = document.getElementById('title').value.trim();
+            const description = document.getElementById('description').value.trim();
+            const contentType = document.getElementById('contentType').value;
+            const url = document.getElementById('url').value.trim();
+            
+            if (!title) {
+                showStatus('Title is required', 'error');
+                playErrorSound();
+                return;
+            }
+            
+            if (!url) {
+                showStatus('URL is required', 'error');
+                playErrorSound();
+                return;
+            }
+            
+            try {
+                new URL(url);
+            } catch (error) {
+                showStatus('Invalid URL format', 'error');
+                playErrorSound();
+                return;
+            }
+            
+            showStatus('Publishing...', 'info');
+            
+            try {
+                const keywords = generateKeywords(title + ' ' + description);
+                
+                const postData = {
+                    title: title,
+                    description: description,
+                    type: contentType,
+                    url: url,
+                    title_lowercase: title.toLowerCase(),
+                    description_lowercase: description.toLowerCase(),
+                    keywords: keywords,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                    userId: currentUser.uid,
+                    username: currentUsername,
+                    email: currentUser.email,
+                    ip: 'unknown',
+                    reports: 0,
+                    views: 0,
+                    downloads: 0
+                };
+                
+                const docRef = await db.collection('posts').add(postData);
+                
+                // Update user's post count in Firestore
+                await db.collection('users').doc(currentUser.uid).update({
+                    postCount: firebase.firestore.FieldValue.increment(1),
+                    lastPostDate: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                
+                incrementPostCount();
+                
+                showPublishSuccess(docRef.id);
+                
+                document.getElementById('publishForm').reset();
+                document.getElementById('previewContainer').classList.remove('active');
+                
+                setTimeout(() => {
+                    document.getElementById('statusMessage').style.display = 'none';
+                }, 5000);
+                
+            } catch (error) {
+                console.error('Publish error:', error);
+                showStatus('Error publishing content. Please try again.', 'error');
+                playErrorSound();
+            }
+        }
+
+        function generateKeywords(text) {
+            const words = text.toLowerCase()
+                .replace(/[^\w\s]/g, ' ')
+                .split(/\s+/)
+                .filter(word => word.length > 2);
+            
+            const stopWords = ['the', 'and', 'for', 'you', 'with', 'that', 'this', 'from', 'have', 'what'];
+            
+            const filteredWords = words.filter(word => 
+                !stopWords.includes(word) && word.length > 2
+            );
+            
+            return [...new Set(filteredWords)].slice(0, 20);
+        }
+
+        function showPublishSuccess(postId) {
+            const status = document.getElementById('statusMessage');
+            status.innerHTML = `
+                <div style="margin-bottom: 10px;">
+                    ✅ <strong>CONTENT PUBLISHED SUCCESSFULLY!</strong>
+                </div>
+                <div style="font-size: 12px; color: #0f0; margin-bottom: 10px;">
+                    Post ID: ${postId.substring(0, 8)}...
+                </div>
+                <div style="font-size: 11px; color: #ccc;">
+                    Your content is now live on the feed!
+                </div>
+            `;
+            status.className = 'status success';
+            status.style.display = 'block';
+            
+            playSuccessSound();
+        }
+
+        function playSuccessSound() {
+            try {
+                if (publishSound) {
+                    const oscillator = publishSound.createOscillator();
+                    const gainNode = publishSound.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(publishSound.destination);
+                    
+                    oscillator.frequency.value = 1000;
+                    oscillator.type = 'sine';
+                    
+                    gainNode.gain.setValueAtTime(0.3, publishSound.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, publishSound.currentTime + 0.5);
+                    
+                    oscillator.start(publishSound.currentTime);
+                    oscillator.stop(publishSound.currentTime + 0.5);
+                }
+            } catch (error) {}
+        }
+
+        function playErrorSound() {
+            try {
+                if (publishSound) {
+                    const oscillator = publishSound.createOscillator();
+                    const gainNode = publishSound.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(publishSound.destination);
+                    
+                    oscillator.frequency.value = 400;
+                    oscillator.type = 'sawtooth';
+                    
+                    gainNode.gain.setValueAtTime(0.3, publishSound.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, publishSound.currentTime + 0.3);
+                    
+                    oscillator.start(publishSound.currentTime);
+                    oscillator.stop(publishSound.currentTime + 0.3);
+                }
+            } catch (error) {}
+        }
+
+        function showStatus(message, type) {
+            const status = document.getElementById('statusMessage');
+            status.textContent = message;
+            status.className = 'status';
+            
+            if (type === 'success') {
+                status.classList.add('success');
+            } else if (type === 'error') {
+                status.classList.add('error');
+            } else if (type === 'info') {
+                status.classList.add('info');
+            }
+            
+            status.style.display = 'block';
+        }
+
+        // ========== GLOBAL FUNCTIONS ==========
+        window.switchTab = switchTab;
+        window.loginWithEmail = loginWithEmail;
+        window.signUpWithEmail = signUpWithEmail;
+        window.logout = logout;
+        window.publishContent = publishContent;
+        window.closeModal = closeModal;
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('postModal');
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+        // Basic discouragement script - NOT SECURE
+document.addEventListener('contextmenu', function(e) {
+    e.preventDefault();
+});
+
+document.addEventListener('keydown', function(e) {
+    // Disable F12
+    if(e.key === 'F12') {
+        e.preventDefault();
+        return false;
+    }
+    
+    // Disable Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+Shift+C, Ctrl+U
+    if(e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) {
+        e.preventDefault();
+        return false;
+    }
+    
+    // Disable Ctrl+U (View source)
+    if(e.ctrlKey && e.key === 'u') {
+        e.preventDefault();
+        return false;
+    }
+});
+
+// Additional discouragement - can be bypassed
+setInterval(function() {
+    debugger;
+}, 1000);
+    </script>
+</body>
+</html>
