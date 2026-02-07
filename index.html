@@ -1,0 +1,2116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LeakStream</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<style>
+/* Add top bar styles */
+.top-bar {
+position: fixed;
+top: 0;
+left: 0;
+width: 100%;
+background: #000;
+padding: 15px 30px;
+z-index: 1000;
+transition: transform 0.3s ease;
+border: none;
+display: flex;
+justify-content: space-between;
+align-items: center;
+}
+
+.top-bar.hidden {
+transform: translateY(-100%);
+}
+
+.top-bar.visible {
+transform: translateY(0);
+}
+
+.top-bar-left {
+font-weight: bold;
+font-size: 18px;
+letter-spacing: 2px;
+display: flex;
+align-items: center;
+gap: 10px;
+}
+
+.top-bar-logo {
+width: 30px;
+height: 30px;
+object-fit: contain;
+border-radius: 4px;
+}
+
+.top-bar-right {
+display: flex;
+gap: 20px;
+}
+
+.top-bar-button {
+background: none;
+border: none;
+color: #fff;
+font-family: 'Courier New', monospace;
+font-size: 14px;
+cursor: pointer;
+padding: 8px 15px;
+text-transform: uppercase;
+letter-spacing: 1px;
+transition: color 0.3s;
+text-decoration: none;
+}
+
+.top-bar-button:hover {
+color: #ccc;
+}
+
+/* Login Modal */
+.login-modal {
+position: fixed;
+top: 0;
+left: 0;
+width: 100%;
+height: 100vh;
+background: rgba(0, 0, 0, 0.85);
+z-index: 100000;
+display: none;
+justify-content: center;
+align-items: center;
+}
+
+.login-modal.active {
+display: flex;
+}
+
+.login-box {
+background: #000;
+padding: 40px;
+border: 1px solid #333;
+width: 90%;
+max-width: 400px;
+box-shadow: 0 0 50px rgba(255, 0, 0, 0.3),
+0 0 100px rgba(255, 0, 0, 0.2),
+0 0 150px rgba(255, 0, 0, 0.1);
+position: relative;
+}
+
+.login-title {
+font-size: 24px;
+text-align: center;
+margin-bottom: 30px;
+letter-spacing: 3px;
+text-transform: uppercase;
+color: #fff;
+}
+
+.login-input-group {
+margin-bottom: 20px;
+}
+
+.login-input {
+width: 100%;
+padding: 12px;
+background: #111;
+border: 1px solid #333;
+color: #fff;
+font-family: 'Courier New', monospace;
+font-size: 14px;
+}
+
+.login-input:focus {
+outline: none;
+border-color: #fff;
+}
+
+.login-button {
+width: 100%;
+padding: 12px;
+background: #111;
+border: 1px solid #333;
+color: #fff;
+font-family: 'Courier New', monospace;
+font-size: 14px;
+text-transform: uppercase;
+letter-spacing: 2px;
+cursor: pointer;
+margin-top: 10px;
+transition: all 0.3s;
+}
+
+.login-button:hover {
+background: #222;
+border-color: #fff;
+}
+
+.login-toggle {
+background: none;
+border: none;
+color: #666;
+font-family: 'Courier New', monospace;
+font-size: 12px;
+cursor: pointer;
+text-decoration: underline;
+margin-top: 15px;
+display: block;
+width: 100%;
+text-align: center;
+padding: 10px;
+}
+
+.login-toggle:hover {
+color: #fff;
+}
+
+.login-error {
+color: #f00;
+font-size: 12px;
+margin-top: 10px;
+text-align: center;
+display: none;
+}
+
+.login-error.active {
+display: block;
+}
+
+.skip-login {
+background: none;
+border: none;
+color: #f00;
+font-family: 'Courier New', monospace;
+font-size: 14px;
+cursor: pointer;
+text-transform: uppercase;
+letter-spacing: 2px;
+margin-top: 20px;
+display: block;
+width: 100%;
+text-align: center;
+padding: 15px;
+text-shadow: 0 0 10px #f00,
+0 0 20px #f00,
+0 0 30px #f00;
+animation: glow 2s infinite alternate;
+}
+
+@keyframes glow {
+from {
+text-shadow: 0 0 10px #f00,
+0 0 20px #f00,
+0 0 30px #f00;
+}
+to {
+text-shadow: 0 0 15px #f00,
+0 0 25px #f00,
+0 0 35px #f00;
+}
+}
+
+.skip-login:hover {
+animation: none;
+text-shadow: 0 0 20px #f00,
+0 0 40px #f00,
+0 0 60px #f00;
+}
+
+/* Rules Side Panel */
+.rules-panel {
+position: fixed;
+top: 0;
+right: -400px;
+width: 350px;
+height: 100vh;
+background: #000;
+border-left: 1px solid #333;
+z-index: 9999;
+transition: right 0.3s ease;
+padding: 30px;
+overflow-y: auto;
+}
+
+.rules-panel.active {
+right: 0;
+}
+
+.rules-panel-overlay {
+position: fixed;
+top: 0;
+left: 0;
+width: 100%;
+height: 100vh;
+background: rgba(0, 0, 0, 0.7);
+z-index: 9998;
+display: none;
+}
+
+.rules-panel-overlay.active {
+display: block;
+}
+
+.rules-header {
+margin-bottom: 30px;
+padding-bottom: 15px;
+border-bottom: 1px solid #333;
+}
+
+.rules-title {
+font-size: 24px;
+letter-spacing: 3px;
+text-transform: uppercase;
+margin-bottom: 10px;
+}
+
+.rules-content {
+line-height: 1.6;
+color: #ccc;
+}
+
+.rules-list {
+list-style: none;
+margin-top: 20px;
+}
+
+.rules-list li {
+margin-bottom: 15px;
+padding-left: 20px;
+position: relative;
+}
+
+.rules-list li:before {
+content: "•";
+position: absolute;
+left: 0;
+color: #fff;
+}
+
+.close-rules {
+position: absolute;
+top: 20px;
+right: 20px;
+background: none;
+border: none;
+color: #fff;
+font-size: 20px;
+cursor: pointer;
+padding: 5px;
+}
+
+/* Add view link styles */
+.view-link {
+display: inline-block;
+margin-top: 15px;
+padding: 8px 15px;
+background: #111;
+border: 1px solid #333;
+color: #fff;
+text-decoration: none;
+font-size: 12px;
+text-transform: uppercase;
+letter-spacing: 1px;
+transition: all 0.3s;
+}
+
+.view-link:hover {
+background: #222;
+border-color: #fff;
+}
+
+/* Reset & Base */
+* {
+margin: 0;
+padding: 0;
+box-sizing: border-box;
+font-family: 'Courier New', monospace;
+}
+
+body {
+background: #000;
+color: #fff;
+min-height: 100vh;
+position: relative;
+overflow-x: hidden;
+padding-top: 70px; /* Added padding for top bar */
+}
+
+/* Snow Animation */
+.snowflake {
+position: fixed;
+top: -10px;
+color: #fff;
+font-size: 12px;
+user-select: none;
+pointer-events: none;
+z-index: 10000;
+opacity: 0.8;
+animation: fall linear forwards;
+}
+
+@keyframes fall {
+to {
+transform: translateY(100vh) rotate(360deg);
+opacity: 0;
+}
+}
+
+/* Age Gate - Always on top initially */
+.age-gate {
+position: fixed;
+top: 0;
+left: 0;
+width: 100%;
+height: 100vh;
+background: #000;
+z-index: 100001;
+display: flex;
+justify-content: center;
+align-items: center;
+}
+
+.age-gate.hidden {
+display: none;
+}
+
+.gate-content {
+border: 1px solid #fff;
+padding: 40px;
+max-width: 600px;
+text-align: center;
+background: #000;
+box-shadow: 0 0 30px rgba(255, 255, 255, 0.1);
+}
+
+.gate-content h1 {
+font-size: 24px;
+margin-bottom: 20px;
+letter-spacing: 3px;
+text-transform: uppercase;
+}
+
+.gate-content p {
+margin-bottom: 30px;
+color: #ccc;
+line-height: 1.6;
+}
+
+.age-buttons {
+display: flex;
+gap: 20px;
+justify-content: center;
+}
+
+.age-btn {
+padding: 12px 30px;
+border: 1px solid #fff;
+background: #000;
+color: #fff;
+font-size: 14px;
+cursor: pointer;
+text-transform: uppercase;
+letter-spacing: 2px;
+transition: all 0.3s;
+}
+
+.age-btn:hover {
+background: #fff;
+color: #000;
+}
+
+/* Main Container */
+.container {
+max-width: 1400px;
+margin: 0 auto;
+padding: 20px;
+display: none;
+}
+
+.container.visible {
+display: block;
+}
+
+/* Header */
+header {
+padding: 20px 0;
+border-bottom: 1px solid #333;
+margin-bottom: 30px;
+text-align: center;
+}
+
+.logo {
+font-size: 32px;
+font-weight: bold;
+letter-spacing: 5px;
+text-transform: uppercase;
+margin-bottom: 10px;
+}
+
+.tagline {
+color: #666;
+font-size: 14px;
+letter-spacing: 2px;
+}
+
+/* Search Bar */
+.search-container {
+margin-bottom: 40px;
+position: sticky;
+top: 70px; /* Adjusted for top bar */
+background: #000;
+padding: 20px 0;
+z-index: 100;
+border-bottom: 1px solid #333;
+}
+
+#searchInput {
+width: 100%;
+padding: 15px 20px;
+background: #111;
+border: 1px solid #333;
+color: #fff;
+font-size: 16px;
+font-family: 'Courier New', monospace;
+}
+
+#searchInput:focus {
+outline: none;
+border-color: #fff;
+}
+
+.search-results {
+position: absolute;
+top: 100%;
+left: 0;
+right: 0;
+background: #111;
+border: 1px solid #333;
+border-top: none;
+max-height: 300px;
+overflow-y: auto;
+display: none;
+z-index: 1000;
+}
+
+.search-item {
+padding: 10px 20px;
+border-bottom: 1px solid #222;
+cursor: pointer;
+}
+
+.search-item:hover {
+background: #222;
+}
+
+/* Media Feed */
+.media-feed {
+display: flex;
+flex-direction: column;
+gap: 0;
+margin-bottom: 30px;
+}
+
+.media-item {
+position: relative;
+background: #000;
+border-bottom: 1px solid #222;
+padding: 20px 0;
+width: 100%;
+}
+
+.media-item:last-child {
+border-bottom: none;
+}
+
+.media-container {
+position: relative;
+width: 100%;
+max-height: 600px;
+overflow: hidden;
+margin-bottom: 15px;
+}
+
+.media-content {
+width: 100%;
+display: block;
+max-height: 600px;
+object-fit: contain;
+background: #000;
+}
+
+video.media-content {
+width: 100%;
+height: auto;
+max-height: 600px;
+background: #000;
+}
+
+img.media-content {
+width: 100%;
+height: auto;
+max-height: 600px;
+object-fit: contain;
+}
+
+.media-logo {
+position: absolute;
+top: 15px;
+left: 15px;
+width: 50px;
+height: 50px;
+z-index: 2;
+filter: brightness(1.5) contrast(1.2);
+}
+
+.media-controls {
+position: absolute;
+bottom: 15px;
+right: 15px;
+display: flex;
+gap: 10px;
+z-index: 2;
+}
+
+.control-btn {
+background: rgba(0, 0, 0, 0.8);
+border: 1px solid #fff;
+color: #fff;
+width: 40px;
+height: 40px;
+display: flex;
+align-items: center;
+justify-content: center;
+cursor: pointer;
+font-size: 16px;
+transition: all 0.3s;
+}
+
+.control-btn:hover {
+background: rgba(255, 255, 255, 0.9);
+color: #000;
+transform: scale(1.1);
+}
+
+.media-info {
+padding: 0 10px;
+}
+
+.media-title {
+font-size: 20px;
+margin-bottom: 10px;
+font-weight: bold;
+color: #fff;
+letter-spacing: 1px;
+}
+
+.media-desc {
+color: #aaa;
+font-size: 16px;
+line-height: 1.6;
+margin-bottom: 15px;
+}
+
+.media-meta {
+color: #666;
+font-size: 14px;
+display: flex;
+gap: 15px;
+}
+
+/* Pagination */
+.pagination {
+display: flex;
+justify-content: center;
+align-items: center;
+gap: 10px;
+margin-top: 40px;
+margin-bottom: 60px;
+padding: 20px;
+}
+
+.page-button {
+background: #111;
+border: 1px solid #333;
+color: #fff;
+padding: 10px 20px;
+cursor: pointer;
+font-family: 'Courier New', monospace;
+font-size: 14px;
+text-transform: uppercase;
+letter-spacing: 1px;
+transition: all 0.3s;
+min-width: 100px;
+}
+
+.page-button:hover:not(:disabled) {
+background: #222;
+border-color: #fff;
+}
+
+.page-button:disabled {
+opacity: 0.3;
+cursor: not-allowed;
+}
+
+.page-indicator {
+color: #fff;
+font-size: 18px;
+padding: 10px 20px;
+font-weight: bold;
+letter-spacing: 2px;
+background: #000;
+border: 1px solid #fff;
+min-width: 60px;
+text-align: center;
+}
+
+/* Timeout Screen */
+.timeout-overlay {
+position: fixed;
+top: 0;
+left: 0;
+width: 100%;
+height: 100vh;
+background: #000;
+z-index: 99998;
+display: none;
+justify-content: center;
+align-items: center;
+}
+
+.timeout-content {
+text-align: center;
+padding: 40px;
+border: 1px solid #f00;
+animation: timeoutGlow 2s infinite;
+}
+
+@keyframes timeoutGlow {
+0%, 100% { box-shadow: 0 0 30px #f00; }
+50% { box-shadow: 0 0 30px #fff; }
+}
+
+.timeout-content h1 {
+font-size: 24px;
+margin-bottom: 15px;
+color: #f00;
+}
+
+.timeout-content p {
+font-size: 14px;
+margin-bottom: 8px;
+}
+
+/* Report Modal */
+.report-modal {
+position: fixed;
+top: 0;
+left: 0;
+width: 100%;
+height: 100vh;
+background: rgba(0, 0, 0, 0.95);
+z-index: 99997;
+display: none;
+justify-content: center;
+align-items: center;
+}
+
+.report-content {
+background: #111;
+padding: 30px;
+border: 1px solid #333;
+width: 90%;
+max-width: 400px;
+}
+
+.report-content h3 {
+margin-bottom: 20px;
+text-align: center;
+font-size: 18px;
+text-transform: uppercase;
+letter-spacing: 2px;
+}
+
+.report-reasons {
+display: flex;
+flex-direction: column;
+gap: 10px;
+margin-bottom: 25px;
+}
+
+.reason-option {
+display: flex;
+align-items: center;
+gap: 10px;
+font-size: 14px;
+}
+
+.modal-buttons {
+display: flex;
+gap: 10px;
+justify-content: flex-end;
+}
+
+.modal-btn {
+padding: 10px 20px;
+border: 1px solid #fff;
+background: #000;
+color: #fff;
+cursor: pointer;
+font-size: 14px;
+text-transform: uppercase;
+letter-spacing: 1px;
+}
+
+.modal-btn:hover {
+background: #fff;
+color: #000;
+}
+
+/* Loading */
+.loading {
+text-align: center;
+padding: 50px;
+font-size: 16px;
+color: #666;
+display: none;
+}
+
+.loading.active {
+display: block;
+}
+
+/* Empty State */
+.empty-state {
+text-align: center;
+padding: 100px 20px;
+color: #666;
+}
+
+.empty-state h3 {
+font-size: 20px;
+margin-bottom: 10px;
+}
+
+/* Scroll Indicator */
+.scroll-indicator {
+position: fixed;
+bottom: 20px;
+right: 20px;
+color: #666;
+font-size: 12px;
+animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+0%, 100% { opacity: 0.5; }
+50% { opacity: 1; }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+.top-bar {
+padding: 10px 15px;
+}
+
+.top-bar-button {
+padding: 6px 10px;
+font-size: 12px;
+}
+
+.login-box {
+padding: 30px 20px;
+margin: 20px;
+}
+
+.rules-panel {
+width: 300px;
+padding: 20px;
+}
+
+.media-container {
+max-height: 400px;
+}
+
+.media-content {
+max-height: 400px;
+}
+
+video.media-content {
+max-height: 400px;
+}
+
+img.media-content {
+max-height: 400px;
+}
+
+.gate-content {
+padding: 30px 20px;
+margin: 20px;
+}
+
+.age-buttons {
+flex-direction: column;
+}
+
+.age-btn {
+width: 100%;
+}
+
+.media-title {
+font-size: 18px;
+}
+
+.media-desc {
+font-size: 14px;
+}
+
+.media-logo {
+width: 40px;
+height: 40px;
+}
+
+.page-button {
+padding: 8px 15px;
+min-width: 80px;
+font-size: 12px;
+}
+
+.page-indicator {
+font-size: 16px;
+padding: 8px 15px;
+min-width: 50px;
+}
+}
+
+@media (max-width: 480px) {
+.rules-panel {
+width: 100%;
+right: -100%;
+}
+
+.media-container {
+max-height: 300px;
+}
+
+.media-content {
+max-height: 300px;
+}
+
+video.media-content {
+max-height: 300px;
+}
+
+img.media-content {
+max-height: 300px;
+}
+
+.container {
+padding: 10px;
+}
+
+.logo {
+font-size: 24px;
+}
+
+.top-bar-right {
+gap: 10px;
+}
+
+.top-bar-button {
+font-size: 11px;
+padding: 5px 8px;
+}
+
+.top-bar-logo {
+width: 25px;
+height: 25px;
+}
+
+.pagination {
+gap: 5px;
+}
+
+.page-button {
+padding: 6px 10px;
+min-width: 60px;
+font-size: 11px;
+}
+
+.page-indicator {
+font-size: 14px;
+padding: 6px 10px;
+min-width: 40px;
+}
+}
+</style>
+</head>
+<body>
+<!-- Age Gate - Shows FIRST -->
+<div class="age-gate" id="ageGate">
+<div class="gate-content">
+<h1>AGE VERIFICATION REQUIRED</h1>
+<p>This website contains content restricted to adults only. You must be at least 18 years old to access this site.</p>
+<p>By entering, you confirm that you are of legal age and accept all responsibility for viewing the content.</p>
+<div class="age-buttons">
+<button class="age-btn" onclick="verifyAge(true)">I AM 18+</button>
+<button class="age-btn" onclick="verifyAge(false)">I AM TOO YOUNG</button>
+</div>
+</div>
+</div>
+
+<!-- Login Modal - Shows AFTER age gate -->
+<div class="login-modal" id="loginModal">
+<div class="login-box">
+<div class="login-title" id="loginTitle">SIGN IN</div>
+<div class="login-input-group">
+<input type="email" id="loginEmail" class="login-input" placeholder="EMAIL">
+</div>
+<div class="login-input-group">
+<input type="password" id="loginPassword" class="login-input" placeholder="PASSWORD">
+</div>
+<div class="login-error" id="loginError"></div>
+<button class="login-button" id="loginActionButton" onclick="handleLogin()">SIGN IN</button>
+<button class="login-toggle" id="loginToggle" onclick="toggleLoginMode()">DONT HAVE AN ACCOUNT?</button>
+<button class="skip-login" onclick="skipLogin()">NAH, MAYBE LATER IM JUST HERE TO WATCH</button>
+</div>
+</div>
+
+<!-- Rules Panel -->
+<div class="rules-panel" id="rulesPanel">
+<button class="close-rules" onclick="closeRules()">×</button>
+<div class="rules-header">
+<div class="rules-title">RULES</div>
+</div>
+<div class="rules-content">
+<p>Rules for using LeakStream:</p>
+<ul class="rules-list">
+<li>You must be 18+ years old to access this website</li>
+<li>Do not upload isis content</li>
+<li>No spam or repeated posting</li>
+<li>Respect other users</li>
+<li>Do not abuse the report system</li>
+<li>No anti facism/nazism</li>
+<li>Keep descriptions relevant to content</li>
+<li>Use appropriate titles for media (by that i mean perfect titles for them)</li>
+<li>Do not post personal information</li>
+<li>Follow all Rules</li>
+</ul>
+<p>Violation of these rules may result in timeout or permanent ban.</p>
+</div>
+</div>
+<div class="rules-panel-overlay" id="rulesOverlay" onclick="closeRules()"></div>
+
+<!-- Top Bar -->
+<div class="top-bar visible" id="topBar">
+<div class="top-bar-left">
+<img src="https://i.postimg.cc/htgc18kf/(7).jpg" class="top-bar-logo" alt="Logo">
+LEAKSTREAM
+</div>
+<div class="top-bar-right">
+<a href="https://weirdtube.ct.ws/" target="_blank" class="top-bar-button">PUBLISH</a>
+<button class="top-bar-button" onclick="showRules()">RULES</button>
+<button class="top-bar-button" onclick="showAbout()">ABOUT US</button>
+</div>
+</div>
+
+<!-- Timeout Screen -->
+<div class="timeout-overlay" id="timeoutScreen">
+<div class="timeout-content">
+<h1>ACCESS SUSPENDED</h1>
+<p>You have been timed out for 24 hours</p>
+<p>Reason: Spam/Abuse Detected</p>
+<p>Access will be restored automatically</p>
+</div>
+</div>
+
+<!-- Report Modal -->
+<div class="report-modal" id="reportModal">
+<div class="report-content">
+<h3>REPORT CONTENT</h3>
+<div class="report-reasons">
+<label class="reason-option">
+<input type="radio" name="reportReason" value="inappropriate">
+<span>Inappropriate Content</span>
+</label>
+<label class="reason-option">
+<input type="radio" name="reportReason" value="spam">
+<span>Spam</span>
+</label>
+<label class="reason-option">
+<input type="radio" name="reportReason" value="illegal">
+<span>Illegal Content</span>
+</label>
+<label class="reason-option">
+<input type="radio" name="reportReason" value="other">
+<span>Other</span>
+</label>
+</div>
+<div class="modal-buttons">
+<button class="modal-btn" onclick="closeReportModal()">CANCEL</button>
+<button class="modal-btn" onclick="submitReport()">SUBMIT</button>
+</div>
+</div>
+</div>
+
+<!-- Main Content -->
+<div class="container" id="mainContainer">
+<header>
+<div class="logo">LEAKSTREAM</div>
+<div class="tagline">WIDE MEDIA FEED</div>
+</header>
+
+<div class="search-container">
+<input type="text" id="searchInput" placeholder="SEARCH VIDEOS AND IMAGES...">
+<div class="search-results" id="searchResults"></div>
+</div>
+
+<div class="loading" id="loading">LOADING CONTENT...</div>
+
+<div class="media-feed" id="mediaFeed"></div>
+
+<!-- Pagination -->
+<div class="pagination" id="pagination">
+<button class="page-button" id="prevButton" onclick="prevPage()" disabled>PREV</button>
+<div class="page-indicator" id="pageIndicator"><1></div>
+<button class="page-button" id="nextButton" onclick="nextPage()">NEXT</button>
+</div>
+
+<div class="scroll-indicator">SCROLL ↓</div>
+</div>
+
+<script>
+// ========== LOGIN SYSTEM ==========
+let isLoginMode = true; // true = sign in, false = create account
+
+function showLoginModal() {
+document.getElementById('loginModal').classList.add('active');
+updateLoginUI();
+}
+
+function hideLoginModal() {
+document.getElementById('loginModal').classList.remove('active');
+clearLoginForm();
+}
+
+function toggleLoginMode() {
+isLoginMode = !isLoginMode;
+updateLoginUI();
+clearLoginError();
+}
+
+function updateLoginUI() {
+const title = document.getElementById('loginTitle');
+const actionButton = document.getElementById('loginActionButton');
+const toggleButton = document.getElementById('loginToggle');
+
+if (isLoginMode) {
+title.textContent = "SIGN IN";
+actionButton.textContent = "SIGN IN";
+toggleButton.textContent = "DONT HAVE AN ACCOUNT?";
+} else {
+title.textContent = "CREATE ACCOUNT";
+actionButton.textContent = "SIGN UP";
+toggleButton.textContent = "ALREADY HAVE AN ACCOUNT?";
+}
+}
+
+function clearLoginForm() {
+document.getElementById('loginEmail').value = '';
+document.getElementById('loginPassword').value = '';
+clearLoginError();
+}
+
+function clearLoginError() {
+const errorElement = document.getElementById('loginError');
+errorElement.textContent = '';
+errorElement.classList.remove('active');
+}
+
+function showLoginError(message) {
+const errorElement = document.getElementById('loginError');
+errorElement.textContent = message;
+errorElement.classList.add('active');
+}
+
+async function handleLogin() {
+const email = document.getElementById('loginEmail').value.trim();
+const password = document.getElementById('loginPassword').value.trim();
+
+if (!email || !password) {
+showLoginError('Please enter both email and password');
+return;
+}
+
+if (!validateEmail(email)) {
+showLoginError('Please enter a valid email address');
+return;
+}
+
+if (password.length < 6) {
+showLoginError('Password must be at least 6 characters');
+return;
+}
+
+clearLoginError();
+
+try {
+if (isLoginMode) {
+// Login with email/password
+await auth.signInWithEmailAndPassword(email, password);
+showLoginSuccess('Signed in successfully');
+} else {
+// Create new account
+await auth.createUserWithEmailAndPassword(email, password);
+showLoginSuccess('Account created successfully');
+}
+
+// Store login info
+localStorage.setItem('userLoggedIn', 'true');
+localStorage.setItem('userEmail', email);
+
+// Hide login modal and show main content
+setTimeout(() => {
+hideLoginModal();
+showMainContent();
+}, 1000);
+
+} catch (error) {
+handleLoginError(error);
+}
+}
+
+function validateEmail(email) {
+const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+return re.test(email);
+}
+
+function handleLoginError(error) {
+console.error('Login error:', error);
+
+switch (error.code) {
+case 'auth/email-already-in-use':
+showLoginError('Account already created');
+break;
+case 'auth/invalid-email':
+showLoginError('Invalid email address');
+break;
+case 'auth/operation-not-allowed':
+showLoginError('Email/password accounts are not enabled');
+break;
+case 'auth/weak-password':
+showLoginError('Password is too weak');
+break;
+case 'auth/user-disabled':
+showLoginError('This account has been disabled');
+break;
+case 'auth/user-not-found':
+showLoginError('Non existing account');
+break;
+case 'auth/wrong-password':
+showLoginError('Wrong password');
+break;
+case 'auth/too-many-requests':
+showLoginError('Too many attempts. Try again later');
+break;
+default:
+showLoginError('Login failed. Please try again');
+}
+}
+
+function showLoginSuccess(message) {
+const errorElement = document.getElementById('loginError');
+errorElement.textContent = message;
+errorElement.style.color = '#0f0';
+errorElement.classList.add('active');
+
+// Reset color after 1 second
+setTimeout(() => {
+errorElement.style.color = '#f00';
+}, 1000);
+}
+
+function skipLogin() {
+// Sign in anonymously
+auth.signInAnonymously()
+.then(() => {
+localStorage.setItem('userLoggedIn', 'false');
+localStorage.setItem('userAnonymous', 'true');
+hideLoginModal();
+showMainContent();
+})
+.catch(error => {
+console.error('Anonymous login error:', error);
+// Still show main content even if anonymous login fails
+hideLoginModal();
+showMainContent();
+});
+}
+
+// ========== TOP BAR SCROLL HIDE/SHOW ==========
+let lastScrollTop = 0;
+const topBar = document.getElementById('topBar');
+
+window.addEventListener('scroll', function() {
+const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+
+if (scrollTop > lastScrollTop && scrollTop > 100) {
+// Scrolling down, hide top bar
+topBar.classList.remove('visible');
+topBar.classList.add('hidden');
+} else {
+// Scrolling up, show top bar
+topBar.classList.remove('hidden');
+topBar.classList.add('visible');
+}
+
+lastScrollTop = scrollTop;
+});
+
+// ========== RULES PANEL FUNCTIONS ==========
+function showRules() {
+document.getElementById('rulesPanel').classList.add('active');
+document.getElementById('rulesOverlay').classList.add('active');
+}
+
+function closeRules() {
+document.getElementById('rulesPanel').classList.remove('active');
+document.getElementById('rulesOverlay').classList.remove('active');
+}
+
+// Close rules panel with Escape key
+document.addEventListener('keydown', function(e) {
+if (e.key === 'Escape') {
+closeRules();
+}
+});
+
+// ========== ABOUT US FUNCTION ==========
+function showAbout() {
+alert("LeakStream\n\nA platform for sharing gore media content.\n\nFeatures:\n- Upload videos and images\n- Search functionality\n- Anonymous posting\n- Age verification system\n\nFor support, contact: support@qeth_forever on telegram");
+}
+
+// ========== FIREBASE CONFIGURATION ==========
+const firebaseConfig = {
+apiKey: "AIzaSyAyTSyWhLVe22jynP94cp9OEg6IC5-OhdE",
+authDomain: "leakstream-4f62f.firebaseapp.com",
+projectId: "leakstream-4f62f",
+storageBucket: "leakstream-4f62f.firebasestorage.app",
+messagingSenderId: "886997714546",
+appId: "1:886997714546:web:b7fcbb9b28010d5ec564eb",
+measurementId: "G-RXHE019ZWT"
+};
+
+// ========== FIREBASE INITIALIZATION ==========
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const auth = firebase.auth();
+
+// ========== GLOBAL VARIABLES ==========
+let currentReportPostId = null;
+let spamCounter = {};
+let searchTimeout = null;
+let lastDoc = null;
+let loadingMore = false;
+let hasMore = true;
+const MAX_SPAM_ATTEMPTS = 5;
+const TIMEOUT_DURATION = 24 * 60 * 60 * 1000; // 24 hours
+const PAGE_SIZE = 10;
+// ADDED: Track loaded post IDs to prevent duplicates
+let loadedPostIds = new Set();
+// ADDED: Pagination variables
+let currentPage = 1;
+let totalPosts = 0;
+let lastDocs = {}; // Store last document for each page
+
+// ========== AGE VERIFICATION ==========
+function verifyAge(isAdult) {
+if (isAdult) {
+localStorage.setItem('ageVerified', 'true');
+localStorage.setItem('ageVerifiedTime', Date.now().toString());
+// Hide age gate and show login modal
+document.getElementById('ageGate').classList.add('hidden');
+showLoginModal();
+} else {
+document.getElementById('ageGate').innerHTML = `
+<div class="gate-content">
+<h1>ACCESS DENIED</h1>
+<p>You must be 18+ to access this content.</p>
+<p>Redirecting...</p>
+</div>
+`;
+setTimeout(() => {
+window.close();
+window.location.href = 'about:blank';
+}, 2000);
+}
+}
+
+function showMainContent() {
+// Hide age gate and login modal
+document.getElementById('ageGate').classList.add('hidden');
+document.getElementById('loginModal').classList.remove('active');
+
+// Show main container
+document.getElementById('mainContainer').classList.add('visible');
+
+// Initialize app
+initializeApp();
+startSnowAnimation();
+setupInfiniteScroll();
+}
+
+function checkAgeVerification() {
+const verified = localStorage.getItem('ageVerified');
+const verifiedTime = parseInt(localStorage.getItem('ageVerifiedTime') || '0');
+const oneDay = 24 * 60 * 60 * 1000;
+
+if (verified === 'true' && (Date.now() - verifiedTime) < oneDay) {
+// User has already passed age verification
+document.getElementById('ageGate').classList.add('hidden');
+
+// Check if user already logged in or skipped login
+const userLoggedIn = localStorage.getItem('userLoggedIn');
+const userAnonymous = localStorage.getItem('userAnonymous');
+
+if (userLoggedIn === 'true' || userAnonymous === 'true') {
+// User already passed login, show main content
+showMainContent();
+} else {
+// User needs to login, show login modal
+setTimeout(() => {
+showLoginModal();
+}, 100);
+}
+} else {
+// Clear all stored data if expired
+localStorage.removeItem('ageVerified');
+localStorage.removeItem('ageVerifiedTime');
+localStorage.removeItem('userLoggedIn');
+localStorage.removeItem('userAnonymous');
+localStorage.removeItem('userEmail');
+
+// Show age gate (it's already visible by default)
+document.getElementById('ageGate').classList.remove('hidden');
+document.getElementById('mainContainer').classList.remove('visible');
+document.getElementById('loginModal').classList.remove('active');
+}
+}
+
+// ========== SNOW ANIMATION ==========
+function startSnowAnimation() {
+function createSnowflake() {
+const snowflake = document.createElement('div');
+snowflake.className = 'snowflake';
+snowflake.innerHTML = '❄';
+snowflake.style.left = Math.random() * 100 + 'vw';
+snowflake.style.fontSize = (Math.random() * 10 + 8) + 'px';
+snowflake.style.animationDuration = (Math.random() * 4 + 3) + 's';
+snowflake.style.opacity = Math.random() * 0.7 + 0.3;
+document.body.appendChild(snowflake);
+
+setTimeout(() => {
+snowflake.remove();
+}, 7000);
+}
+
+setInterval(createSnowflake, 150);
+}
+
+// ========== APP INITIALIZATION ==========
+function initializeApp() {
+// Check for timeout
+checkTimeoutStatus();
+
+// Initialize auth state listener
+auth.onAuthStateChanged((user) => {
+if (user) {
+// User is signed in
+loadInitialMedia();
+setupRealtimeListener();
+setupSearch();
+} else {
+// User is signed out, but we can still show content
+loadInitialMedia();
+setupRealtimeListener();
+setupSearch();
+}
+}, (error) => {
+console.error('Auth state error:', error);
+// Load content anyway
+loadInitialMedia();
+setupRealtimeListener();
+setupSearch();
+});
+}
+
+// ========== INFINITE SCROLL ==========
+function setupInfiniteScroll() {
+    // DISABLED: Infinite scrolling removed
+    // The scroll event listener is commented out
+}
+
+// ========== PAGINATION FUNCTIONS ==========
+function updatePaginationUI() {
+const pageIndicator = document.getElementById('pageIndicator');
+const prevButton = document.getElementById('prevButton');
+const nextButton = document.getElementById('nextButton');
+    
+// Update page indicator
+pageIndicator.textContent = `<${currentPage}>`;
+    
+// Enable/disable buttons
+prevButton.disabled = currentPage === 1;
+    
+// For next button, we'll update it based on whether we have more posts
+// This will be updated after loading media
+nextButton.disabled = false; // We'll update this after checking if there are more posts
+}
+
+function nextPage() {
+if (loadingMore) return;
+    
+currentPage++;
+loadPage(currentPage);
+}
+
+function prevPage() {
+if (loadingMore || currentPage === 1) return;
+    
+currentPage--;
+loadPage(currentPage);
+}
+
+function loadPage(page) {
+const loading = document.getElementById('loading');
+const mediaFeed = document.getElementById('mediaFeed');
+const nextButton = document.getElementById('nextButton');
+    
+loading.classList.add('active');
+mediaFeed.innerHTML = '';
+loadedPostIds.clear();
+    
+// Calculate start point for this page
+if (page === 1) {
+// First page - load normally
+loadInitialMedia();
+return;
+}
+    
+// For page 2+, we need to use the lastDoc from previous page
+if (lastDocs[page - 1]) {
+// We have the last document from previous page
+loadPageFromLastDoc(lastDocs[page - 1], page);
+} else {
+// We need to calculate the start position
+// This is a bit inefficient but works
+calculatePageStart(page);
+}
+}
+
+function loadPageFromLastDoc(lastDoc, page) {
+const loading = document.getElementById('loading');
+const nextButton = document.getElementById('nextButton');
+    
+loading.classList.add('active');
+    
+db.collection('posts')
+.orderBy('timestamp', 'desc')
+.startAfter(lastDoc)
+.limit(PAGE_SIZE)
+.get()
+.then(snapshot => {
+loading.classList.remove('active');
+        
+if (snapshot.empty) {
+showEmptyState();
+hasMore = false;
+nextButton.disabled = true;
+return;
+}
+        
+// Store last document for this page
+if (snapshot.docs.length > 0) {
+lastDocs[page] = snapshot.docs[snapshot.docs.length - 1];
+}
+        
+// Check if we have a full page
+hasMore = snapshot.docs.length === PAGE_SIZE;
+nextButton.disabled = !hasMore;
+        
+displayMedia(snapshot);
+updatePaginationUI();
+})
+.catch(error => {
+console.error('Load page error:', error);
+loading.classList.remove('active');
+});
+}
+
+function calculatePageStart(page) {
+// This is a simplified approach - for better performance, you might want to cache page positions
+const loading = document.getElementById('loading');
+    
+// For now, we'll load all posts and paginate client-side
+// This is not ideal for large datasets but works for demonstration
+db.collection('posts')
+.orderBy('timestamp', 'desc')
+.get()
+.then(snapshot => {
+loading.classList.remove('active');
+        
+if (snapshot.empty) {
+showEmptyState();
+return;
+}
+        
+totalPosts = snapshot.docs.length;
+const totalPages = Math.ceil(totalPosts / PAGE_SIZE);
+        
+// Disable next button if we're on last page
+const nextButton = document.getElementById('nextButton');
+nextButton.disabled = page >= totalPages;
+        
+// Get posts for this page
+const startIndex = (page - 1) * PAGE_SIZE;
+const endIndex = startIndex + PAGE_SIZE;
+const pageDocs = snapshot.docs.slice(startIndex, endIndex);
+        
+// Create a fake snapshot for display
+const pageSnapshot = {
+empty: pageDocs.length === 0,
+forEach: (callback) => pageDocs.forEach(callback)
+};
+        
+displayMedia(pageSnapshot);
+updatePaginationUI();
+        
+// Store last doc for this page if we need it
+if (pageDocs.length > 0) {
+lastDocs[page] = pageDocs[pageDocs.length - 1];
+}
+})
+.catch(error => {
+console.error('Calculate page error:', error);
+loading.classList.remove('active');
+});
+}
+
+// ========== TIMEOUT SYSTEM ==========
+function checkTimeoutStatus() {
+const timeoutUntil = localStorage.getItem('timeoutUntil');
+if (timeoutUntil && Date.now() < parseInt(timeoutUntil)) {
+showTimeoutScreen();
+}
+}
+
+function showTimeoutScreen() {
+const timeoutScreen = document.getElementById('timeoutScreen');
+const mainContainer = document.getElementById('mainContainer');
+
+mainContainer.classList.remove('visible');
+timeoutScreen.style.display = 'flex';
+
+// Calculate remaining time
+const timeoutUntil = parseInt(localStorage.getItem('timeoutUntil'));
+const remaining = timeoutUntil - Date.now();
+
+// Auto-remove timeout
+setTimeout(() => {
+timeoutScreen.style.display = 'none';
+mainContainer.classList.add('visible');
+localStorage.removeItem('timeoutUntil');
+localStorage.removeItem('spamCount');
+}, remaining);
+}
+
+function triggerTimeout() {
+localStorage.setItem('timeoutUntil', Date.now() + TIMEOUT_DURATION);
+localStorage.setItem('spamCount', '0');
+showTimeoutScreen();
+}
+
+// ========== MEDIA LOADING ==========
+function loadInitialMedia() {
+const loading = document.getElementById('loading');
+const nextButton = document.getElementById('nextButton');
+loading.classList.add('active');
+
+// CLEAR: Reset loaded post IDs when loading initial media
+loadedPostIds.clear();
+    
+// Reset to page 1
+currentPage = 1;
+lastDocs = {};
+
+db.collection('posts')
+.orderBy('timestamp', 'desc')
+.limit(PAGE_SIZE + 1) // Get one extra to check if there's more
+.get()
+.then(snapshot => {
+loading.classList.remove('active');
+
+if (snapshot.empty) {
+showEmptyState();
+hasMore = false;
+nextButton.disabled = true;
+updatePaginationUI();
+return;
+}
+
+// Check if we have more than PAGE_SIZE
+hasMore = snapshot.docs.length > PAGE_SIZE;
+nextButton.disabled = !hasMore;
+        
+// Store last document for page 1 (only PAGE_SIZE items)
+if (snapshot.docs.length > 0) {
+lastDocs[1] = snapshot.docs[Math.min(PAGE_SIZE, snapshot.docs.length) - 1];
+}
+        
+// Take only PAGE_SIZE items for display
+const displaySnapshot = {
+empty: false,
+forEach: (callback) => {
+const limit = Math.min(PAGE_SIZE, snapshot.docs.length);
+for (let i = 0; i < limit; i++) {
+callback(snapshot.docs[i]);
+}
+}
+};
+        
+displayMedia(displaySnapshot);
+updatePaginationUI();
+})
+.catch(error => {
+console.error('Load error:', error);
+loading.innerHTML = 'ERROR LOADING CONTENT';
+});
+}
+
+function loadMoreMedia() {
+    // DISABLED: This function is now empty to prevent loading more content
+    return;
+}
+
+function setupRealtimeListener() {
+db.collection('posts')
+.orderBy('timestamp', 'desc')
+.limit(50)
+.onSnapshot(snapshot => {
+// For real-time updates, we could handle new posts differently
+// For now, just reload if empty
+const mediaFeed = document.getElementById('mediaFeed');
+if (mediaFeed.children.length === 0) {
+loadInitialMedia();
+}
+}, error => {
+console.error('Realtime error:', error);
+});
+}
+
+function displayMedia(snapshot) {
+const mediaFeed = document.getElementById('mediaFeed');
+const loading = document.getElementById('loading');
+
+loading.classList.remove('active');
+
+if (snapshot.empty) {
+if (mediaFeed.children.length === 0) {
+showEmptyState();
+}
+return;
+}
+
+snapshot.forEach(doc => {
+// CHECK: Only create element if not already loaded
+if (!loadedPostIds.has(doc.id)) {
+loadedPostIds.add(doc.id);
+createMediaElement(doc.id, doc.data());
+}
+});
+}
+
+function createMediaElement(id, data) {
+const mediaFeed = document.getElementById('mediaFeed');
+    
+// CHECK: If element already exists, don't create duplicate
+const existingElement = document.querySelector(`.media-item[data-id="${id}"]`);
+if (existingElement) {
+    return;
+}
+
+const isVideo = data.url.match(/\.(mp4|webm|mov|avi|mkv)$/i) || data.type === 'video';
+const isImage = data.url.match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i) || data.type === 'image';
+
+const mediaItem = document.createElement('div');
+mediaItem.className = 'media-item';
+mediaItem.dataset.id = id;
+
+let mediaContent = '';
+if (isVideo) {
+mediaContent = `
+<video class="media-content" controls preload="metadata" playsinline>
+<source src="${data.url}" type="video/mp4">
+Your browser does not support video tag.
+</video>
+`;
+} else if (isImage) {
+mediaContent = `
+<img class="media-content" src="${data.url}" alt="${data.title || 'Media'}" loading="lazy">
+`;
+} else {
+mediaContent = `
+<div class="media-content" style="background: #222; display: flex; align-items: center; justify-content: center; min-height: 200px;">
+<a href="${data.url}" target="_blank" style="color: #fff; text-decoration: none; padding: 20px; border: 1px solid #fff;">VIEW LINK</a>
+</div>
+`;
+}
+
+// Format timestamp
+const timestamp = data.timestamp ?
+new Date(data.timestamp.toDate()).toLocaleString() :
+'Recently';
+
+// Add view link for videos
+const viewLinkHtml = isVideo ? `
+<a href="${data.url}" target="_blank" class="view-link">VIEW VIDEO</a>
+` : isImage ? `
+<a href="${data.url}" target="_blank" class="view-link">VIEW IMAGE</a>
+` : '';
+
+mediaItem.innerHTML = `
+<div class="media-container">
+${mediaContent}
+<img src="https://i.postimg.cc/W1Jg7yv0/leakstream-removebg-preview.png"
+class="media-logo" alt="Logo">
+<div class="media-controls">
+<button class="control-btn" onclick="downloadMedia('${id}', '${escapeHtml(data.url)}')" title="Download">
+↓
+</button>
+<button class="control-btn" onclick="openReportModal('${id}')" title="Report">
+⚠
+</button>
+</div>
+</div>
+<div class="media-info">
+<div class="media-title">${escapeHtml(data.title || 'Untitled')}</div>
+<div class="media-desc">${escapeHtml(data.description || 'No description provided')}</div>
+<div class="media-meta">
+<span>${timestamp}</span>
+<span>Type: ${isVideo ? 'Video' : isImage ? 'Image' : 'Link'}</span>
+</div>
+${viewLinkHtml}
+</div>
+`;
+
+mediaFeed.appendChild(mediaItem);
+}
+
+function showEmptyState() {
+const mediaFeed = document.getElementById('mediaFeed');
+mediaFeed.innerHTML = `
+<div class="empty-state">
+<h3>NO CONTENT AVAILABLE</h3>
+<p>The feed is currently empty.</p>
+<p>Be the first to publish something.</p>
+</div>
+`;
+}
+
+function escapeHtml(text) {
+const div = document.createElement('div');
+div.textContent = text;
+return div.innerHTML;
+}
+
+// ========== SEARCH FUNCTIONALITY ==========
+function setupSearch() {
+const searchInput = document.getElementById('searchInput');
+const searchResults = document.getElementById('searchResults');
+
+searchInput.addEventListener('input', function() {
+clearTimeout(searchTimeout);
+
+const query = this.value.toLowerCase().trim();
+
+if (query.length < 2) {
+searchResults.style.display = 'none';
+resetSearch();
+return;
+}
+
+searchTimeout = setTimeout(() => {
+performSearch(query);
+}, 300);
+});
+
+// Close search results when clicking outside
+document.addEventListener('click', function(e) {
+if (!e.target.closest('.search-container')) {
+searchResults.style.display = 'none';
+}
+});
+}
+
+function performSearch(query) {
+const searchResults = document.getElementById('searchResults');
+const mediaFeed = document.getElementById('mediaFeed');
+const pagination = document.getElementById('pagination');
+
+// Hide pagination during search
+pagination.style.display = 'none';
+
+// Clear current feed
+mediaFeed.innerHTML = '';
+document.getElementById('loading').classList.add('active');
+
+db.collection('posts')
+.orderBy('timestamp', 'desc')
+.get()
+.then(snapshot => {
+document.getElementById('loading').classList.remove('active');
+
+const results = [];
+const searchItems = [];
+
+snapshot.forEach(doc => {
+const data = doc.data();
+const title = data.title || '';
+const description = data.description || '';
+
+if (title.toLowerCase().includes(query) ||
+description.toLowerCase().includes(query) ||
+(data.keywords && data.keywords.some(keyword =>
+keyword.toLowerCase().includes(query)))) {
+results.push({
+id: doc.id,
+data: data
+});
+searchItems.push({
+id: doc.id,
+title: title
+});
+}
+});
+
+// Display search results dropdown
+if (searchItems.length > 0) {
+displaySearchResults(searchItems, query);
+} else {
+searchResults.style.display = 'none';
+mediaFeed.innerHTML = `
+<div class="empty-state">
+<h3>NO RESULTS FOUND</h3>
+<p>No content matches "${query}"</p>
+<p>Try different search terms</p>
+</div>
+`;
+}
+
+// Display filtered media
+results.forEach(result => {
+createMediaElement(result.id, result.data);
+});
+})
+.catch(error => {
+console.error('Search error:', error);
+document.getElementById('loading').classList.remove('active');
+});
+}
+
+function displaySearchResults(results, query) {
+const searchResults = document.getElementById('searchResults');
+searchResults.innerHTML = '';
+
+results.slice(0, 10).forEach(result => {
+const item = document.createElement('div');
+item.className = 'search-item';
+item.textContent = result.title || 'Untitled';
+item.onclick = () => {
+searchResults.style.display = 'none';
+// Scroll to the specific item
+const mediaItem = document.querySelector(`.media-item[data-id="${result.id}"]`);
+if (mediaItem) {
+mediaItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+mediaItem.style.backgroundColor = '#111';
+setTimeout(() => {
+mediaItem.style.backgroundColor = '';
+}, 2000);
+}
+};
+searchResults.appendChild(item);
+});
+
+searchResults.style.display = 'block';
+}
+
+function resetSearch() {
+const mediaFeed = document.getElementById('mediaFeed');
+const pagination = document.getElementById('pagination');
+    
+// Show pagination again
+pagination.style.display = 'flex';
+    
+mediaFeed.innerHTML = '';
+lastDoc = null;
+hasMore = true;
+// CLEAR: Reset loaded post IDs when resetting search
+loadedPostIds.clear();
+loadInitialMedia();
+}
+
+// ========== DOWNLOAD FUNCTION ==========
+function downloadMedia(postId, url) {
+// Anti-spam check
+const userId = auth.currentUser?.uid || 'anonymous';
+const spamKey = `download_${userId}_${postId}`;
+
+let spamCount = parseInt(localStorage.getItem(spamKey) || '0');
+spamCount++;
+localStorage.setItem(spamKey, spamCount.toString());
+
+if (spamCount >= MAX_SPAM_ATTEMPTS) {
+triggerTimeout();
+return;
+}
+
+// Create download link
+try {
+const a = document.createElement('a');
+a.href = url;
+a.download = url.split('/').pop().split('?')[0] || 'download';
+a.style.display = 'none';
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+
+// Log download in Firestore
+db.collection('downloads').add({
+postId: postId,
+userId: userId,
+timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+ip: 'unknown'
+});
+
+} catch (error) {
+console.error('Download error:', error);
+// Fallback: Open in new tab
+window.open(url, '_blank');
+}
+}
+
+// ========== REPORT SYSTEM ==========
+function openReportModal(postId) {
+currentReportPostId = postId;
+document.getElementById('reportModal').style.display = 'flex';
+}
+
+function closeReportModal() {
+document.getElementById('reportModal').style.display = 'none';
+currentReportPostId = null;
+document.querySelectorAll('input[name="reportReason"]').forEach(input => {
+input.checked = false;
+});
+}
+
+function submitReport() {
+const reason = document.querySelector('input[name="reportReason"]:checked');
+
+if (!reason || !currentReportPostId) {
+alert('Please select a reason');
+return;
+}
+
+const userId = auth.currentUser?.uid || 'anonymous';
+const spamKey = `report_${userId}_${currentReportPostId}`;
+
+let spamCount = parseInt(localStorage.getItem(spamKey) || '0');
+spamCount++;
+localStorage.setItem(spamKey, spamCount.toString());
+
+if (spamCount >= MAX_SPAM_ATTEMPTS) {
+triggerTimeout();
+return;
+}
+
+// Save report to Firestore
+db.collection('reports').add({
+postId: currentReportPostId,
+reason: reason.value,
+userId: userId,
+timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+status: 'pending'
+})
+.then(() => {
+alert('Report submitted successfully');
+closeReportModal();
+})
+.catch(error => {
+console.error('Report error:', error);
+alert('Error submitting report');
+});
+}
+
+// ========== INITIAL LOAD ==========
+document.addEventListener('DOMContentLoaded', function() {
+// First, always show age gate on initial load
+document.getElementById('ageGate').classList.remove('hidden');
+document.getElementById('mainContainer').classList.remove('visible');
+document.getElementById('loginModal').classList.remove('active');
+
+// Then check if user already verified age
+checkAgeVerification();
+});
+
+// ========== GLOBAL FUNCTIONS ==========
+window.verifyAge = verifyAge;
+window.downloadMedia = downloadMedia;
+window.openReportModal = openReportModal;
+window.closeReportModal = closeReportModal;
+window.submitReport = submitReport;
+window.showAbout = showAbout;
+window.showRules = showRules;
+window.closeRules = closeRules;
+window.handleLogin = handleLogin;
+window.toggleLoginMode = toggleLoginMode;
+window.skipLogin = skipLogin;
+window.nextPage = nextPage;
+window.prevPage = prevPage;
+    
+// Basic discouragement script - NOT SECURE
+document.addEventListener('contextmenu', function(e) {
+    e.preventDefault();
+});
+
+document.addEventListener('keydown', function(e) {
+    // Disable F12
+    if(e.key === 'F12') {
+        e.preventDefault();
+        return false;
+    }
+    
+    // Disable Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+Shift+C, Ctrl+U
+    if(e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) {
+        e.preventDefault();
+        return false;
+    }
+    
+    // Disable Ctrl+U (View source)
+    if(e.ctrlKey && e.key === 'u') {
+        e.preventDefault();
+        return false;
+    }
+});
+
+// Additional discouragement - can be bypassed
+setInterval(function() {
+    debugger;
+}, 1000);
+
+</script>
+</body>
+</html>
